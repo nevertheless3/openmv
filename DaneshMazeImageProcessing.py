@@ -1,7 +1,7 @@
 import sensor, time , image , math, utime , time, pyb
 from ulab import numpy as np
-from pyb import LED, Pin
-
+from pyb import LED
+from machine import Pin
 RED , GREEN , YELLOW , WHITE= 0,1,2,3
 
 green_led = pyb.LED(2)
@@ -9,10 +9,10 @@ Red_led = pyb.LED(1)
 Blue_led = pyb.LED(3)
 
 #MUST BE CHANGED///////////////////////////////////////////////////////
-PIN1 = Pin('P7', Pin.OUT_PP)
-PIN2 = Pin('P8', Pin.OUT_PP)
-PIN3 = Pin('P1', Pin.IN)
-PIN4 = Pin('P9', Pin.IN)
+# PIN1 = Pin('P7', Pin.IN)
+# PIN2 = Pin('P8', Pin.OUT_PP)
+PIN3 = Pin('P1', Pin.OUT_PP)
+PIN4 = Pin('P9', Pin.OUT_PP)
 
 
 thresholds=[( 10,  40 , 30,  60,  10,  40),
@@ -111,31 +111,21 @@ def LittleAreaConditions(blob):
 
 
 def FoundVictim(letter):
-    if letter == 'H': #10
+
+    if letter == 'U' or letter == 'G': #11
+        PIN3.high()
+        PIN4.high()
+        print(PIN3.value(), PIN4.value())
+
+    elif letter == 'H' or letter == 'R': #10
         PIN3.high()
         PIN4.low()
+        print(PIN3.value(), PIN4.value())
 
-    elif letter == 'S': #01
+    elif letter == 'S' or letter == 'Y': #01
         PIN3.low()
         PIN4.high()
-
-    elif letter == 'U': #11
-        PIN3.high()
-        PIN4.high()
-
-    elif letter == 'R': #10
-        PIN3.high()
-        PIN4.low()
-
-    elif letter == 'Y': #01
-        PIN3.low()
-        PIN4.high()
-
-    elif letter == 'G': #11
-        PIN3.high()
-        PIN4.high()
-
-
+        print(PIN3.value(), PIN4.value())
 '''
 C1 (x, y)         C2 (x + w, y)
 +------------------+
@@ -209,7 +199,7 @@ while True:
                 # rec = img.draw_rectangle(vic.rect(), color =(255 , 0 , 0) )
 
                 try:
-                    img = img.crop(roi = (vic.x() , vic.y()-5 , vic.w() , vic.h()+10))
+                    img = img.crop(roi = (vic.x()-10 , vic.y()-5 , vic.w()+20 , vic.h()+10))
 
                 except Exception:
                     lambda: None
@@ -266,7 +256,9 @@ while True:
                     if np.all(pattern == binary_matrix):
                         print(style.MAGENTA + "Detected letter ------>", letter, style.RESET)
                         FoundVictim(letter)
-                        break
+
+        # reset()
+
 
 
 
