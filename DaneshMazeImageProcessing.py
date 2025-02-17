@@ -2,6 +2,7 @@ import sensor, time , image , math, utime , time, pyb
 from ulab import numpy as np
 from pyb import LED
 from machine import Pin
+
 RED , GREEN , YELLOW , WHITE= 0,1,2,3
 
 green_led = pyb.LED(2)
@@ -9,13 +10,13 @@ Red_led = pyb.LED(1)
 Blue_led = pyb.LED(3)
 
 #MUST BE CHANGED///////////////////////////////////////////////////////
-# PIN1 = Pin('P7', Pin.IN)
-# PIN2 = Pin('P8', Pin.OUT_PP)
+PIN1 = Pin('P7', Pin.IN)
+PIN2 = Pin('P8', Pin.IN)
 PIN3 = Pin('P1', Pin.OUT_PP)
 PIN4 = Pin('P9', Pin.OUT_PP)
 
 
-thresholds=[( 10,  40 , 30,  60,  10,  40),
+thresholds=[( 10,  40 , 23,  60,  0,  40),
             ( 5, 20,  -25, 0,  0,   20),
             (35, 65 , 0 , 30, 40 , 60),
             (200 , 255)]
@@ -110,22 +111,29 @@ def LittleAreaConditions(blob):
 )
 
 
+
 def FoundVictim(letter):
 
-    if letter == 'U' or letter == 'G': #11
-        PIN3.high()
-        PIN4.high()
-        print(PIN3.value(), PIN4.value())
+    if letter == 'U' or letter == 'green': #11
+        for i in range(3):
+            PIN3.high()
+            PIN4.high()
+            print(PIN3.value(), PIN4.value())
+            # time.sleep(1)
 
-    elif letter == 'H' or letter == 'R': #10
-        PIN3.high()
-        PIN4.low()
-        print(PIN3.value(), PIN4.value())
+    elif letter == 'H' or letter == 'red': #10
+        for i in range(3):
+            PIN3.high()
+            PIN4.low()
+            print(PIN3.value(), PIN4.value())
+            # time.sleep(1)
 
-    elif letter == 'S' or letter == 'Y': #01
-        PIN3.low()
-        PIN4.high()
-        print(PIN3.value(), PIN4.value())
+    elif letter == 'S' or letter == 'yellow': #01
+        for i in range(3):
+            PIN3.low()
+            PIN4.high()
+            print(PIN3.value(), PIN4.value())
+            # time.sleep(1)
 '''
 C1 (x, y)         C2 (x + w, y)
 +------------------+
@@ -186,7 +194,7 @@ while True:
 
         img.to_grayscale()
         img.gaussian(2)
-        img.mean(7 , threshold=True , offset=20 , invert=True) #change ----> offset
+        img.mean(8 , threshold=True , offset=20 , invert=True) #change ----> offset
         img.binary([(0,100)],invert = True)
         img.lens_corr(strenght = 1.8)
 
@@ -194,6 +202,7 @@ while True:
         # for i in range(vic_blb):
         #     vic = vic_blb[i]
         for vic in vic_blb:
+            print(AreaConditions(vic))
             if AreaConditions(vic):
                 # try:
                 # rec = img.draw_rectangle(vic.rect(), color =(255 , 0 , 0) )
