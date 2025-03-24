@@ -1,3 +1,5 @@
+!pip install tensorflow==2.15.0 tensorflow-model-optimization==0.8.0
+
 import tensorflow as tf
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 from tensorflow.keras.models import Sequential
@@ -7,14 +9,18 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os
 
+# Verify versions
+print(f"TensorFlow Version: {tf.__version__}")
+print(f"TFMO Version: {tfmot.__version__}")
+
 # Set directory and parameters
 data_dir = '/content/drive/MyDrive/victims'
 IMG_HEIGHT = 80
 IMG_WIDTH = 80
 BATCH_SIZE = 16
-NUM_CLASSES = len(os.listdir(data_dir))
+NUM_CLASSES = len(os.listdir(data_dir))  # Should be 4
 
-# Data augmentation (keep for training robustness)
+# Data augmentation
 datagen = ImageDataGenerator(
     rescale=1./255,
     rotation_range=45,
@@ -33,6 +39,15 @@ all_generator = datagen.flow_from_directory(
     class_mode='categorical',
     shuffle=True
 )
+
+# Manual class weights
+class_counts = np.bincount(all_generator.labels)
+class_names = list(all_generator.class_indices.keys())
+total_samples = len(all_generator.labels)
+class_weights = total_samples / (NUM_CLASSES * class_counts)
+class_weight_dict = dict(enumerate(class_weights))
+print(f"Class Distribution: {dict(zip(class_names, class_counts))}")
+print(f"Class Weights: {class_weight_dict}")
 
 # Dataset splitting
 def split_dataset(generator, train_split=0.64, val_split=0.16):
@@ -59,6 +74,7 @@ def process_path(file_path, label):
     img = tf.io.read_file(file_path)
     img = tf.image.decode_jpeg(img, channels=3)
     img = tf.image.resize(img, [IMG_HEIGHT, IMG_WIDTH])
+    img = tf.image.adjust_contrast(img, 2.0)  # Contrast only for simplicity
     img = img / 255.0
     label = tf.one_hot(label, NUM_CLASSES)
     return img, label
@@ -67,60 +83,74 @@ train_dataset = train_ds.map(process_path, num_parallel_calls=tf.data.AUTOTUNE).
 val_dataset = val_ds.map(process_path, num_parallel_calls=tf.data.AUTOTUNE).batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
 test_dataset = test_ds.map(process_path, num_parallel_calls=tf.data.AUTOTUNE).batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
 
-# Define a simplified CNN model (fewer parameters)
+# Define simplified CNN model
 model = Sequential([
-    Conv2D(8, 3, padding='same', activation='relu', input_shape=(IMG_HEIGHT, IMG_WIDTH, 3)),  # Reduced filters
+    Conv2D(8, 3, padding='same', activation='relu', input_shape=(IMG_HEIGHT, IMG_WIDTH, 3)),
     MaxPooling2D(),
-    Conv2D(16, 3, padding='same', activation='relu'),  # Reduced filters
+    Conv2D(16, 3, padding='same', activation='relu'),
+    MaxPooling2D(),
+    Conv2D(16, 3, padding='same', activation='relu'),
     MaxPooling2D(),
     Flatten(),
-    Dense(16, activation='relu'),  # Reduced dense layer
+    Dense(32, activation='relu'),
     Dropout(0.3),
     Dense(NUM_CLASSES, activation='softmax')
 ])
 
 # Compile and train
 model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
-history = model.fit(train_dataset, epochs=20, validation_data=val_dataset)
+history = model.fit(train_dataset, epochs=20, validation_data=val_dataset, class_weight=class_weight_dict)
 
-# Save the model
-model.save(os.path.join(data_dir, 'color_model.keras'))
-model = tf.keras.models.load_model(os.path.join(data_dir, 'color_model.keras'))
+# Simple confusion matrix
+test_images = []
+test_labels = []
+for images, labels in test_dataset:
+    test_images.append(images)
+    test_labels.append(labels)
+test_images = tf.concat(test_images, axis=0)
+test_labels = tf.concat(test_labels, axis=0)
+predictions = model.predict(test_images)
+pred_labels = tf.argmax(predictions, axis=1)
+true_labels = tf.argmax(test_labels, axis=1)
+cm = tf.math.confusion_matrix(true_labels, pred_labels, num_classes=NUM_CLASSES)
+print("Confusion Matrix:")
+print(cm.numpy())
+print(f"Class Names: {class_names}")
 
-# Apply aggressive pruning (80% sparsity)
+# Apply pruning (70% sparsity) directly to trained model
 pruning_params = {
     'pruning_schedule': tfmot.sparsity.keras.PolynomialDecay(
         initial_sparsity=0.0,
-        final_sparsity=0.8,  # 80% sparsity
+        final_sparsity=0.7,
         begin_step=0,
         end_step=1000
     )
 }
 pruned_model = tfmot.sparsity.keras.prune_low_magnitude(model, **pruning_params)
 pruned_model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
-pruned_model.fit(train_dataset, epochs=10, validation_data=val_dataset,
+pruned_model.fit(train_dataset, epochs=15, validation_data=val_dataset,
                  callbacks=[tfmot.sparsity.keras.UpdatePruningStep()])
 
 # Strip pruning wrappers
 pruned_model = tfmot.sparsity.keras.strip_pruning(pruned_model)
 
-# Apply aggressive clustering (4 clusters)
+# Apply clustering (8 clusters)
 cluster_weights = tfmot.clustering.keras.cluster_weights
 CentroidInitialization = tfmot.clustering.keras.CentroidInitialization
 clustering_params = {
-    'number_of_clusters': 4,  # Extremely low clusters
+    'number_of_clusters': 8,
     'cluster_centroids_init': CentroidInitialization.KMEANS_PLUS_PLUS
 }
 clustered_model = cluster_weights(pruned_model, **clustering_params)
 clustered_model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
-clustered_model.fit(train_dataset, epochs=5, validation_data=val_dataset)
+clustered_model.fit(train_dataset, epochs=10, validation_data=val_dataset)
 
 # Strip clustering
 optimized_model = tfmot.clustering.keras.strip_clustering(clustered_model)
 
 # Representative dataset for quantization
 def representative_dataset():
-    for _ in range(200):  # More samples for better calibration
+    for _ in range(200):
         data, _ = next(all_generator)
         yield [data.astype(np.float32)]
 
@@ -138,7 +168,7 @@ tflite_path = 'hsu_model_optimized.tflite'
 with open(tflite_path, 'wb') as f:
     f.write(tflite_model)
 
-# Evaluate the TFLite model
+# Evaluate TFLite model
 interpreter = tf.lite.Interpreter(model_path=tflite_path)
 interpreter.allocate_tensors()
 input_details = interpreter.get_input_details()
