@@ -259,37 +259,30 @@ def filter_color(blob):
 
 
 def FoundVictim(letter):
-    global timer1, counter, u_count , h_count , y_count , g_count , r_count, s_count
+    global timer1, counter
     global victims_detections
-    timer = pyb.millis()
+
     victim_checking_count = 3
-    if timer - timer1 <= 2000 or counter == 0:
-        if letter in victims_detections:
-            victims_detections[letter] += 1
-        else:
-            victims_detections[letter] = 1
-
-        print("Detected victim", letter, "for", victims_detections[letter], "time(s)")
-
-        if letter in victims_detections and sum(victims_detections.values()) >= victim_checking_count:
-            best_letter = list(victims_detections.keys())[argmax(np.array(list(victims_detections.values())))]
-            set_pins(victims_pins[best_letter][0])
-            blink(victims_pins[best_letter][1])
-
-            print("----------------------Detected victim", best_letter, "after detecting for", victims_detections[letter], "time(s)")
-
-            if victims_detections[best_letter] >= victim_checking_count:
-                victims_detections[best_letter] = 0
-
-        elif letter not in victims_detections:
-            reset()
-
+    if letter in victims_detections:
+        victims_detections[letter] += 1
     else:
-        # print(timer - timer1,counter)
-        if counter == 1:
-            reset()
-            counter, s_count, u_count , h_count , g_count , y_count , r_count  = 0,0,0,0,0,0,0
-            # print(style.BLUE , 'finisheddddddd', style.RESET)
+        victims_detections[letter] = 1
+
+    print("Detected victim", letter, "for", victims_detections[letter], "time(s)")
+
+    if letter in victims_detections and sum(victims_detections.values()) >= victim_checking_count:
+        best_letter = list(victims_detections.keys())[argmax(np.array(list(victims_detections.values())))]
+        set_pins(victims_pins[best_letter][0])
+        blink(victims_pins[best_letter][1])
+
+        print("----------------------Detected victim", best_letter, "after detecting for", victims_detections[letter], "time(s)")
+
+        if victims_detections[best_letter] >= victim_checking_count:
+            victims_detections[best_letter] = 0
+
+    elif letter not in victims_detections:
+        reset()
+
 
 
 def CheckBlob(blob, THRESH, code):
