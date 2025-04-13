@@ -21,7 +21,7 @@ COLORS = [0, (255, 0, 0), (0, 255, 0), 0, (255, 215, 0), 0, 0, 0, 0]
 LIGHTNING = (90, 100, -128, 127, -128, 127)
 
 timer1, counter, u_count , h_count , s_count , y_count , g_count , r_count = 0, 0 , 0 , 0 ,0 , 0 , 0 ,0
-side = 'right'
+side = 'left'
 
 RED = 1
 GREEN = 2
@@ -115,6 +115,12 @@ patterns = {
 
 clock = time.clock()
 
+def argmax (l):
+    a=0
+    for i in range(len(l)):
+        if l[i]>l[a]:
+            a=i
+    return a
 
 def WheelCropped(img_width):
     global side
@@ -265,14 +271,15 @@ def FoundVictim(letter):
 
         print("Detected victim", letter, "for", victims_detections[letter], "time(s)")
 
-        if letter in victims_detections and victims_detections[letter] >= victim_checking_count:
-            set_pins(victims_pins[letter][0])
-            blink(victims_pins[letter][1])
+        if letter in victims_detections and sum(victims_detections.values()) >= victim_checking_count:
+            best_letter = list(victims_detections.keys())[argmax(np.array(list(victims_detections.values())))]
+            set_pins(victims_pins[best_letter][0])
+            blink(victims_pins[best_letter][1])
 
-            print("----------------------Detected victim", letter, "after detecting for", victims_detections[letter], "time(s)")
+            print("----------------------Detected victim", best_letter, "after detecting for", victims_detections[letter], "time(s)")
 
-            if victims_detections[letter] > victim_checking_count:
-                victims_detections[letter] = 0
+            if victims_detections[best_letter] >= victim_checking_count:
+                victims_detections[best_letter] = 0
 
         elif letter not in victims_detections:
             reset()
