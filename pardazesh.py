@@ -21,20 +21,23 @@ COLORS = [0, (255, 0, 0), (0, 255, 0), 0, (255, 215, 0), 0, 0, 0, 0]
 LIGHTNING = (90, 100, -128, 127, -128, 127)
 
 timer1, counter, u_count , h_count , s_count , y_count , g_count , r_count = 0, 0 , 0 , 0 ,0 , 0 , 0 ,0
-side = 'left'
+side = 'right'
 
 RED = 1
 GREEN = 2
 BLUE = 3
+MAGENTA = 4
+CYAN = 5
+YELLOW = 6
 
 victims_detections = {}
 victims_pins = {
-    'H': ((0, 0, 1, 0), RED),
+    'H': ((0, 0, 1, 0), MAGENTA),
     'S': ((0, 1, 0, 0), BLUE),
-    'U': ((0, 1, 1, 0), GREEN),
+    'U': ((0, 1, 1, 0), CYAN),
     'red': ((1, 0, 0, 0), RED),
-    'yellow': ((1, 0, 1, 0), BLUE),
-    'green': ((1, 1, 0, 0), GREEN),
+    'yellow': ((1, 0, 1, 0), YELLOW),
+    'green': ((1, 1, 0, 0), GREEN)
 }
 
 
@@ -112,6 +115,18 @@ patterns = {
 
 clock = time.clock()
 
+
+def WheelCropped(img_width):
+    global side
+    if side == 'right':
+        wheel_x = 32 #right
+        frame_width = img_width - wheel_x #right
+    elif side == 'left':
+        wheel_x = 120 #left
+        frame_width = wheel_x #left
+
+    return wheel_x , frame_width
+
 def set_pins(pins: tuple):
     if len(pins) != 4:
         return
@@ -125,16 +140,35 @@ def set_pins(pins: tuple):
 
 def blink(color):
     led = None
+    led2 = None
     if color == RED:
         led = red_led
+
     elif color == GREEN:
         led = green_led
+
     elif color == BLUE:
         led = blue_led
 
+    elif color == MAGENTA:
+        led = blue_led
+        led2 = red_led
+
+    elif color == YELLOW:
+        led = red_led
+        led2 = green_led
+
+    elif color == CYAN:
+        led = green_led
+        led2 = blue_led
+
     led.on()
+    if led2 is not None:
+        led2.on()
     time.sleep(0.2)
     led.off()
+    if led2 is not None:
+        led2.off()
 
 
 def AreaConditions(blob):
@@ -319,22 +353,15 @@ def CropWall(img_height , img_width , wheel_x , frame_width):
 
     return wall
 
+
 while True:
     clock.tick()
     sensor.set_pixformat(sensor.RGB565)
     img = sensor.snapshot()
     img_height = img.height()
     img_width = img.width()
-
-    #######################################################################
-    # wheel_x = 32 #right
-    # frame_width = img_width - wheel_x #right
-    wheel_x = 120 #left
-    frame_width = wheel_x #left
-    #######################################################################
-
+    wheel_x , frame_width = WheelCropped(img_width)
     wall = CropWall(img_height , img_width , wheel_x , frame_width)
-
 
     region = {'right': (wheel_x , 0 , frame_width, wall-2),
                 'left':(0 , 0 , frame_width , wall-2)}
