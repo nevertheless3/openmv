@@ -171,9 +171,8 @@ def blink(color):
         led2.off()
 
 
-def AreaConditions(blob):
+def AreaConditions(blob, wheel_x):
     global side
-    # print(blob.pixels() , blob.area() , blob.w() , blob.pixels() / blob.area() , blob.w() / blob.h() , blob.h() / blob.w() , blob.x(), blob.x() + blob.w(),blob.y())
     # print('hellllllllllllllo' , blob.pixels() / blob.area())
     if side == 'right':
         return (
@@ -183,12 +182,12 @@ def AreaConditions(blob):
                 0.1 <= blob.pixels() / blob.area() <= 0.8 and
                 0.5 <= blob.w() / blob.h() <= 2 and
                 0.5 <= blob.h() / blob.w() <= 2 and
-                2 <= blob.x() and
+                wheel_x + 2 <= blob.x() and
                 blob.w() < 70 and
-                blob.x() + blob.w() <= 125 and
+                blob.x() + blob.w() <= 158 and
                 8 <= blob.y()  and
-                blob.y() + blob.h()<= 115 and
-                blob.cx() <120
+                blob.y() + blob.h()<= 115
+                # blob.cx() <120
         )
 
     elif side == 'left':
@@ -199,12 +198,12 @@ def AreaConditions(blob):
                 0.1 <= blob.pixels() / blob.area() <= 0.8 and
                 0.5 <= blob.w() / blob.h() <= 2 and
                 0.5 <= blob.h() / blob.w() <= 2 and
-                32 <= blob.x() and
+                2 <= blob.x() and
                 blob.w() < 70 and
-                blob.x() + blob.w() <= 158 and
+                blob.x() + blob.w() <= wheel_x-2 and
                 8 <= blob.y()  and
-                blob.y()+ blob.h() <= 115 and
-                blob.cx() > 45
+                blob.y()+ blob.h() <= 115
+                # blob.cx() > 45
         )
 
 def LittleAreaConditions(blob):
@@ -367,6 +366,7 @@ while True:
                 'left':(0 , 0 , frame_width , wall-2)}
     region_of_interest = region[side]
 
+    # img.draw_rectangle(region_of_interest ,(255  , 255 , 255) , 3 )
     # img_copy = img.copy()
     is_color = False
     try:
@@ -420,7 +420,8 @@ while True:
         for vic in vic1:
             # print(AreaConditions(vic))
             # img.draw_rectangle(vic.rect() , (255 , 255 , 255) , 1)
-            if AreaConditions(vic):
+            if AreaConditions(vic, wheel_x):
+                # img.draw_rectangle(vic.rect() , (255 , 255 , 255) , 1)
                 # print('hellllo')
                 is_blob = True
                 try:
