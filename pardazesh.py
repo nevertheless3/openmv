@@ -14,14 +14,14 @@ PIN5 = Pin('P5', Pin.OUT)
 PIN6 = Pin('P6', Pin.OUT)
 
 RED_THRESH = (0, 80, 18, 60, -15, 40)
-GREEN_THRESH = (0, 80, -44, -23, 19, 41)
+GREEN_THRESH = (0, 80, -44, -18, 7, 41)
 YELLOW_THRESH = (0, 80, -15, 17, 23, 57)
 THRESHOLD = [RED_THRESH, GREEN_THRESH, YELLOW_THRESH]
 COLORS = [0, (255, 0, 0), (0, 255, 0), 0, (255, 215, 0), 0, 0, 0, 0]
 LIGHTNING = (90, 100, -128, 127, -128, 127)
 
 timer1, counter, u_count , h_count , s_count , y_count , g_count , r_count = 0, 0 , 0 , 0 ,0 , 0 , 0 ,0
-side = 'left'
+side = 'right'
 
 RED = 1
 GREEN = 2
@@ -241,6 +241,7 @@ def reset():
 
 
 def filter_color(blob):
+    print('----------' ,blob.pixels() ,  blob.area() / 19200)
     aspect_ratio = blob.w() / blob.h()
     if not (0.25 < aspect_ratio < 1.75):
         # print('hello')
@@ -253,6 +254,11 @@ def filter_color(blob):
         # print('iiiiiioooo')
         return False
     if blob.pixels() < 100 or blob.area() < 100:
+        return False
+
+    if 0.15 <= blob.area() / 19200 :
+        return False
+    if blob.area() / 19200 <= 0.05:
         return False
     else:
         return True
@@ -378,6 +384,7 @@ while True:
     if len(blbs) > 0:
         # print("found clr")
         for b in blbs:
+            print(filter_color(b))
             if filter_color(b) != False:
                 try:
                     blob_img = img.copy(roi=(b.x(), b.y(), b.w(), b.h()))
